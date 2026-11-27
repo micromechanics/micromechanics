@@ -62,8 +62,8 @@ class Indentation(IndentationInputMixin, IndentationMainMixin, IndentationTheory
        terms (dict): optional HDF5 term definitions replacing matching entries from ``terms.json``.
     """
     np.seterr(divide='ignore', invalid='ignore')
-    self.nuMat   = nuMat                            # nuMat: material's Poisson ratio
-    self.method  = Method.ISO                       # iso default: csm uses different methods
+    self.nuMat:float   = nuMat                      # nuMat: material's Poisson ratio
+    self.method:Method = Method.ISO                 # iso default: csm uses different methods
     self.vendor:Vendor
     self.fileType:FileType
     self.tip:Tip = Tip() if tip is None else tip    # nanoindenter tip and compliance
@@ -81,7 +81,7 @@ class Indentation(IndentationInputMixin, IndentationMainMixin, IndentationTheory
                                                          # (start load, start hold, start unload, end unload)
     self.metaVendor:dict[str, Any] = {}                  # some results come from input file
     self.metaUser: dict[str, float|list[float]|str] = {} # type: ignore[assignment]  #metadata added by analysis
-    self.raw = SimpleNamespace(                          # loaded/prepared input arrays in package units
+    self.raw:SimpleNamespace = SimpleNamespace(          # loaded/prepared input arrays in package units
       h=np.array([], dtype=float),
       p=np.array([], dtype=float),
       t=np.array([], dtype=float),
