@@ -35,7 +35,7 @@ class TestStringMethods(unittest.TestCase):
 						data[name] = values
 				i = Indentation(fileName, output={'verbose': 0})
 				branch = dict(i.datafile['test_1/data'])
-				i.nanoSuiteChannels(branch)
+				i.calculateChannels(branch)
 				self.assertTrue(np.all(np.isnan(branch['load_on_sample'][:surface])))
 				self.assertTrue(np.allclose(branch['load_on_sample'][surface:], load[surface:], atol=1e-12))
 				self.assertTrue(np.allclose(branch['displacement_into_surface'][surface:], depth[surface:], atol=1e-12))
