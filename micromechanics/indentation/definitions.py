@@ -29,6 +29,7 @@ class Vendor(IntEnum):
   KLAHDF5            = 15 #Micromaterials HDF5 file format                       # pylint: disable=invalid-name
   FemtotoolsHDF5     = 16 #Femtotools HDF5 file format                           # pylint: disable=invalid-name
   SurfaceHDF5        = 17 #SURFACE HDF5 file format
+  CSMHDF5            = 18 #CSM Instruments / Anton Paar HDF5 file format
 
 
 class FileType(IntEnum):
@@ -71,7 +72,8 @@ _DefaultVendorDependent:dict[Vendor, dict[str, float]] = {
   Vendor.MicromaterialsHDF5:{'unloadPMax':0.99, 'unloadPMin':0.5, 'relForceRateNoise':0.02},
   Vendor.HysitronHDF5:      {'unloadPMax':0.99, 'unloadPMin':0.5, 'relForceRateNoise':0.04},
   Vendor.FemtotoolsHDF5:    {'unloadPMax':0.99, 'unloadPMin':0.5, 'relForceRateNoise':0.04},
-  Vendor.SurfaceHDF5:       {'unloadPMax':0.99, 'unloadPMin':0.5, 'relForceRateNoise':0.04}
+  Vendor.SurfaceHDF5:       {'unloadPMax':0.99, 'unloadPMin':0.5, 'relForceRateNoise':0.04},
+  Vendor.CSMHDF5:           {'unloadPMax':0.99, 'unloadPMin':0.5, 'relForceRateNoise':0.02}
 }
 
 

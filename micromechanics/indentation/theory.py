@@ -166,6 +166,8 @@ class IndentationTheoryMixin:
         ax = plt.subplots()[1]
       ax.plot(h,p, '--k', label='data')
     for cycleNum, cycle in enumerate(self.iLHU):
+      if len(cycle) != 4:              #ensure full dataset, not only placeholder []
+        continue
       loadStart, loadEnd, unloadStart, unloadEnd = cycle
       if loadStart>loadEnd or loadEnd>unloadStart or unloadStart>unloadEnd:
         print('**ERROR** stiffnessFromUnloading: indices not in order:',cycle)

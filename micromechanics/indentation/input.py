@@ -7,7 +7,8 @@ import h5py
 import numpy as np
 import matplotlib.pyplot as plt
 import pandas as pd
-from .definitions import Method, Vendor, _DefaultSurface
+from .definitions import Method, Vendor, _DefaultModel, _DefaultSurface
+from .tip import Tip
 
 if TYPE_CHECKING:
   from .core import Indentation
@@ -575,6 +576,13 @@ class IndentationInputMixin:
     """
     Initialize hdf5-file that all converters are producing
 
+    Surface index of a test, from the argument surface or from the file (attribute 'config' in
+    post_test_analysis/com_github_micromechanics); two keys that count different rows:
+    - 'surfaceIdxRaw': row of /test_N/data as stored in the file (what a converter knows)
+    - 'surfaceIdx': row of the working arrays (self.h, self.p, self.t), from which invalid and nearly duplicate points
+      are removed, i.e. what a user sees in i.h
+    If only 'surfaceIdxRaw' is given, nextHDF5Test adds the corresponding 'surfaceIdx'.
+
     Args:
       fileName (str): file name
 
@@ -621,6 +629,10 @@ class IndentationInputMixin:
                     'nmd2hdf.py': (Vendor.KLAHDF5, 'KLA G200X Indentation HDF5'),
                     'converter_femtotools.py': (Vendor.FemtotoolsHDF5, 'Femtotools Indentation HDF5'),
                     'dat2hdf.py':(Vendor.SurfaceHDF5, 'SURFACE Indentation HDF5'),
+                    'mss2hdf.py': (Vendor.AgilentHDF5, 'NanoSuite Indentation HDF5'),
+                    'mit2hdf.py': (Vendor.CSMHDF5, 'CSM Indentation HDF5'),
+                    'nanoextreme2hdf.py': (Vendor.MicromaterialsHDF5, 'Micromaterials Indentation HDF5'),
+                    'converter_tdm.py': (Vendor.HysitronHDF5, 'HysitronInsitu Indentation HDF5'),
                     }
     if converter not in converterList:
       print("**ERROR** Unsupported HDF5 converter:", converter)
@@ -634,8 +646,35 @@ class IndentationInputMixin:
         if 'Dynamic' in templateName or 'Essential' in templateName or 'Displacement' in templateName:
           self.method = Method.CSM
     self.fillVendorDefaults()
+    self.calibrationFromHDF5()
     self.allTestList = list(self.testList)
     return self.nextTest()
+
+
+  def calibrationFromHDF5(self:'Indentation') -> None: # type: ignore[misc]
+    """
+    Tip and sample Poisson ratio that the converter stored in post_test_analysis/com_github_micromechanics
+    - attribute 'nuMat': sample Poisson ratio
+    - attribute 'tip': json {'prefactors': [...], 'shape': 'iso' (default), 'modulus': GPa, 'poisson': -}
+    - attribute 'calibration': json {channel: {'from': stored channel, 'polynomial': numpy polyval order, 'unit': ...}}
+      for raw channels that the converter stores as written, e.g. DAC codes
+    - missing in the file: defaults (0.3, perfect tip); values of the file replace the arguments nuMat and tip of the
+      constructor. To use other values, set them after loading, e.g. i.nuMat = 0.17 (the file is read once per file).
+      Tip modulus and Poisson ratio given by the user in model={...} win over the file.
+    """
+    group = self.datafile.get('post_test_analysis/com_github_micromechanics')
+    attrs = group.attrs if group is not None else {}
+    self.channelCalibration = json.loads(attrs['calibration']) if 'calibration' in attrs else {}
+    self.nuMat = float(attrs['nuMat']) if 'nuMat' in attrs else 0.3
+    tip = json.loads(attrs['tip']) if 'tip' in attrs else {}
+    self.tip = Tip(compliance=self.tip.compliance)
+    if 'prefactors' in tip:
+      self.tip.areaPrefactors = [float(i) for i in tip['prefactors']]
+      self.tip.shape = tip.get('shape', 'iso')
+    for key, modelKey in (('modulus', 'modulusTip'), ('poisson', 'nuTip')):
+      if modelKey not in self.modelUserChoice:
+        self.model[modelKey] = float(tip[key]) if key in tip else _DefaultModel[modelKey]
+    return
 
 
   def nextHDF5Test(self:'Indentation') -> bool: # type: ignore[misc]
@@ -650,11 +689,19 @@ class IndentationInputMixin:
       return False
     while len(self.testList)>0:
       self.testName = self.testList.pop(0)
-      if self.testName not in self.surface or 'surfaceIdx' in self.surface[self.testName]:
+      if self.testName not in self.surface or 'surfaceIdx' in self.surface[self.testName] or \
+         'surfaceIdxRaw' in self.surface[self.testName]:
         break
-    if self.testName in self.surface and 'surfaceIdx' not in self.surface[self.testName]:  #handle last test
+    if self.testName in self.surface and 'surfaceIdx' not in self.surface[self.testName] and \
+       'surfaceIdxRaw' not in self.surface[self.testName]:  #handle last test
       return False
-    branch = self.datafile[self.testName]['data']
+    branch = dict(self.datafile[self.testName]['data'])     #stored channels and those computed by calibration
+    for name, spec in self.channelCalibration.items():
+      if spec['from'] in branch:
+        branch[name] = np.polyval(spec['polynomial'], np.asarray(branch[spec['from']], dtype=float))
+    uri = self.datafile.attrs['uri']
+    if (uri.decode('utf-8') if isinstance(uri, bytes) else uri).endswith('mss2hdf.py') and 'load_on_sample' not in branch:
+      self.calculateChannels(branch)
     inFile = list(branch.keys())
     for attrib in ['slope', 'k2p', 'hc', 'Ac', 'modulus', 'modulusRed', 'hardness', 'phase']:
       setattr(self, attrib, [])
@@ -684,7 +731,7 @@ class IndentationInputMixin:
           if key=='slope':
             valid = np.logical_and(valid, data>0.0)
           if key=='h':
-            validFull = np.isfinite(np.array(branch[name], dtype=float))
+            validFull = np.logical_and(np.isfinite(data), data<1e99)
           break
 
     if valid is None or validFull is None:
@@ -701,6 +748,8 @@ class IndentationInputMixin:
         if name in branch:
           data = np.array(branch[name], dtype=float)
           if key in ['h','p','t']:
+            if key=='t':
+              tFile = data*multiplyer                      #temporary vector that allows indentification of surfaceIdx later
             data = data[validFull]
           else:
             data = data[valid]
@@ -746,12 +795,57 @@ class IndentationInputMixin:
     hInput, pInput, tInput, validClean = self._removeTooCloseInputPoints(hInput, pInput, tInput, validInput)
     if validClean is not None:
       validInput = validClean
+    # surface: 'surfaceIdxRaw' counts the rows of /test_N/data (file, converter); 'surfaceIdx' counts the rows of the
+    # working arrays (tInput, ...: invalid and nearly duplicate points removed). Map the row of the file via its time,
+    # only if 'surfaceIdx' is not yet given: reading the same test again does not shift it twice.
+    surfaceConfig = self.surface.get(self.testName, {})
+    if 'surfaceIdxRaw' in surfaceConfig and 'surfaceIdx' not in surfaceConfig:
+      tSurface = tFile[int(surfaceConfig['surfaceIdxRaw'])]  # use time to find the shift of surfaceIdxRaw->surfaceIdx
+      self.surface[self.testName] = surfaceConfig | {'surfaceIdx': int(np.argmin(np.abs(tInput-tSurface)))}
     self.setRawData(hInput, pInput, tInput, validInput, slopeInput if len(slopeInput)>0 else None,
                     phaseInput if len(phaseInput)>0 else None, getProv(self.vendor.name),
                     keepFileData=keepFileData)
     if self.output['plotLoadHoldUnload']:
       self.plotTestingMethod()
     return True
+
+
+  def calculateChannels(self:'Indentation', branch:dict[str, Any]) -> None: # type: ignore[misc]
+    """
+    NanoSuite .mss tests that store only raw channels (e.g. G200 quasi-static): compute the channels of the NanoSuite
+    export in the stored units (kgf, mm, s), as NanoSuite does (verified against its xls export: 16 tests, 4e-4 mN, 6e-3 nm)
+
+    - surface: 3 rows before the end of segment 0 (approach)
+    - time on sample: raw time - raw time at the surface
+    - load on sample: raw load - Ks raw displacement, zero at the surface; Ks: support spring (raw_column) at the surface
+    - displacement into surface: raw displacement - load on sample / Kf - drift rate time on sample, zero at the surface;
+      Kf: frame stiffness (raw_frame), drift rate: attribute of the test
+    - rows before the surface: NaN; the surface row of the file is used as surfaceIdxRaw unless the user gave a surface
+
+    Args:
+      branch (dict): channels of the test, extended in place
+    """
+    needed = ('raw_load', 'raw_displacement', 'raw_time', 'raw_column', 'raw_frame', 'segment_index')
+    if any(name not in branch for name in needed):
+      return
+    rawLoad, rawDisp, time, spring, frame, segment = (np.asarray(branch[name], dtype=float) for name in needed)
+    approach = np.flatnonzero(segment == 0)
+    if len(approach) < 4:
+      return
+    surface = int(approach[-1]) - 3
+    drift = float(self.datafile[self.testName].attrs.get('drift_rate', 0.0))
+    load = rawLoad - spring[surface]*rawDisp
+    load -= load[surface]
+    timeOnSample = time - time[surface]
+    depth = rawDisp - load/frame - drift*timeOnSample
+    depth -= depth[surface]
+    for name, values in (('load_on_sample', load), ('displacement_into_surface', depth), ('time_on_sample', timeOnSample)):
+      values[:surface] = np.nan
+      branch[name] = values
+    surfaceConfig = self.surface.get(self.testName, {})
+    if 'surfaceIdx' not in surfaceConfig and 'surfaceIdxRaw' not in surfaceConfig:
+      self.surface[self.testName] = surfaceConfig | {'surfaceIdxRaw': surface}
+    return
 
 
   @staticmethod

@@ -16,7 +16,8 @@ The toolbox aims to help with nanoindentation data analysis using python.
    Data in indentation experiment includes Method, Vendor, Indenter tip
 
    - Method: ISO, CSM
-   - Vendor: Agilent, Hysitron, FischerScope, Micromaterials
+   - Vendor: Agilent, Hysitron, FischerScope, Micromaterials (files read directly), and HDF5 files of the converters
+     for FischerScope, KLA, MTS/Agilent/Keysight, CSM, Micromaterials, Hysitron, SURFACE, Femtotools (see :doc:`index`)
    - Indenter Tip: shape of indenter tip and stiffness of gantry
 
 How it works:

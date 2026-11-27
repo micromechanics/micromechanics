@@ -78,5 +78,25 @@
     "p": [["load_on_sample",1.0]],
     "t": [["time_on_sample",1.0]],
     "__ignore__": ["indices"]
+  },
+  "NanoSuite": {
+    "__note__": "MTS / Agilent / KLA NanoSuite .mss as stored by mss2hdf.py: kgf, mm, s",
+    "h": [["displacement_into_surface", 1000.0]],
+    "p": [["load_on_sample", 9806.65]],
+    "t": [["time_on_sample", 1.0]],
+    "slope": [["stiffness", 9.80665]],
+    "hardness": [["hardness", 0.009806649999999998]],
+    "modulus": [["modulus", 0.009806649999999998]],
+    "modulusRed": [["reduced_modulus", 0.009806649999999998]],
+    "Ac": [["contact_area", 1000000.0]],
+    "hc": [["contact_depth", 1000.0]],
+    "__ignore__": []
+  },
+  "CSM": {
+    "__note__": "CSM Instruments / Anton Paar .mit as stored by mit2hdf.py: N, m, s",
+    "h": [["displacement", 1000000.0]],
+    "p": [["force", 1000.0]],
+    "t": [["time", 1.0]],
+    "__ignore__": ["data"]
   }
 }

@@ -35,7 +35,7 @@ class IndentationPlotMixin:
     ax1.plot(self.t, self.p,'C0')
     ax1b.plot(self.t, self.h,'C1')
     if len(self.iLHU)>0:
-      for mask in self.iLHU:
+      for mask in [i for i in self.iLHU if len(i) == 4]:   #skip cycles without full iLHU cycle
         ax1.plot(self.t[mask][0], self.p[mask][0], 'C0s')
         ax1.plot(self.t[mask][1], self.p[mask][1], 'C0x')
         ax1.plot(self.t[mask][2], self.p[mask][2], 'C0+')

@@ -72,7 +72,15 @@ When loading the file, specify the ``surface = {}`` parameters for example::
 Surface detection can use thresholds such as ``load``, ``stiffness``, ``phase angle``, ``abs(dp/dh)``, or ``dp/dt``.
 If the threshold signal is noisy, add a filter such as ``median filter``, ``gauss filter``, or ``butterfilter``.
 
-For converted HDF5 files, per-test surface indices can also be supplied through ``surfaceIdx``.
+For converted HDF5 files, per-test surface indices can also be supplied, with two keys that count different rows:
+
+- ``surfaceIdx``: row of the working arrays ``i.h``, ``i.p``, ``i.t``, e.g. ``surface={'test_1': {'surfaceIdx': 419}}``
+- ``surfaceIdxRaw``: row of ``/test_1/data`` as stored in the HDF5 file (as vendors do), e.g.
+  ``surface={'test_1': {'surfaceIdxRaw': 420}}``. The rows differ because invalid and nearly duplicate points are
+  removed before the analysis; micromechanics maps ``surfaceIdxRaw`` onto ``surfaceIdx``.
+
+Converters should store ``surfaceIdxRaw`` in the file (attribute ``config`` of ``post_test_analysis/com_github_micromechanics``);
+it is used when the argument ``surface`` is not given.
 
 .. figure:: ../source/img/surfaceFind.png
 	:width: 400
