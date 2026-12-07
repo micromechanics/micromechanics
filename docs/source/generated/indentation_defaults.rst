@@ -125,6 +125,11 @@ Vendor Dependent Defaults
      - 0.5
      - 0.04
      - 
+   * - CSMHDF5
+     - 0.99
+     - 0.5
+     - 0.02
+     - 
 
 Default Output
 --------------

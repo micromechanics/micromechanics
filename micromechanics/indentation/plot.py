@@ -118,7 +118,10 @@ class IndentationPlotMixin:
         plotAllItems = False
       else:
         plt.plot(self.h[self.iLHU[0]],self.p[self.iLHU[0]],"or",label="specific", markersize=10)
-    plt.xlim(left=-0.03)
+    inContact = self.h >= 0                                  # after surface correction: from the surface on (NaN: False)
+    hMax, pMax = self.h[inContact].max(initial=0), self.p[inContact].max(initial=0)
+    plt.xlim(-0.03, 1.05*hMax)
+    plt.ylim(-0.05*pMax, 1.05*pMax)
     plt.xlabel(r"depth [$\mathrm{\mu m}$]")
     plt.ylabel(r"force [$\mathrm{mN}$]")
     if isinstance(saveFig, bool) and saveFig:
