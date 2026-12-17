@@ -78,6 +78,11 @@ class Tif(TifInputMixin, TifScaleBarMixin, TifDisplayMixin, TifProcessingMixin, 
       with open(self.fileName,'rb') as fIn:   #based on initial digits
         if fIn.read(16).hex()=='49492a0010c000005448554d42313238':
           self.producer = 'TEM'
+    if self.producer=='Else':
+      with Image.open(self.fileName) as image:
+        xml = getattr(image, 'tag_v2', {}).get(34683, '')
+      if isinstance(xml, str) and xml.startswith('<?xml') and '<Metadata' in xml:
+        self.producer = 'Velox'
 
     logging.info("Open file: %s producer %s", fileName, self.producer)    #all other types
     if self.producer == "Zeiss":
@@ -86,5 +91,7 @@ class Tif(TifInputMixin, TifScaleBarMixin, TifDisplayMixin, TifProcessingMixin, 
       self.initNPVE()
     elif self.producer == "FEI":
       self.initFEI()
+    elif self.producer == "Velox":
+      self.initVelox()
     else:
       self.initConventional(pixelSize)

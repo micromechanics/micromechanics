@@ -66,12 +66,15 @@ class TifInputMixin:
     with open(self.fileName,'r', encoding='iso-8859-1') as fIn:
       for line in fIn:
         if " = " in line:
-          key, value = line.split("=")
+          key, value = line.split("=", 1)
           key = key.strip().replace(' ','_')
           value=value.strip()
           self.meta[key]=value
           if key=='File_Name': #don't get confused by subsequent '='
             break
+        elif line.startswith(('Date :', 'Time :')):   #e.g. 'Date :8 Jun 2020'
+          key, value = line.split(':', 1)
+          self.meta[key.strip()] = value.strip()
     # meta data checks and handling
     valueArray = self.meta['Width'].split()
     self.width = float(valueArray[0])  #guess it is um
@@ -170,6 +173,33 @@ class TifInputMixin:
     logging.info("  Pixel size %s[um]", self.pixelSize)
     widthPixel = int(self.meta['ResolutionX'])
     logging.info("  widthPixel %s", widthPixel)
+    return
+
+
+  def initVelox(self:'Tif') -> None:  # type: ignore[misc]
+    """
+    Init ThermoFischer Velox (TEM) file: xml in tiff tag 34683; values in SI units, keys as dotted xml path
+    Repeated elements (apertures, detectors) are named by their 'Name' / 'DetectorName', e.g. 'Optics.Apertures.C2.Diameter'
+    """
+    logging.info("  Start initVelox")
+    with Image.open(self.fileName) as image:
+      xml = getattr(image, 'tag_v2')[34683]  # tiff only: not known to mypy
+      self.image = image.convert("L").convert("P")
+    self.origImage = self.image.copy()
+    self.meta['measurementType'] = 'Velox TEM TIF-Image'
+    def flatten(element:ElementTree.Element, path:str) -> None:
+      for child in element:
+        tag = child.tag.split('}')[-1]
+        name = child.findtext('Name') or child.findtext('DetectorName')
+        childPath = f'{path}{name or tag}'
+        if len(child):
+          flatten(child, f'{childPath}.')
+        elif child.text and child.text.strip():
+          self.meta[childPath] = child.text.strip()
+    flatten(ElementTree.fromstring(xml.encode('utf-8')), '')
+    self.pixelSize = float(self.meta['BinaryResult.PixelSize.X'])*1.e6  #uses SI unit m
+    self.width = self.pixelSize*self.image.size[0]
+    logging.info("  Picture width %s[um], pixel size %s[um]", self.width, self.pixelSize)
     return
 
 
